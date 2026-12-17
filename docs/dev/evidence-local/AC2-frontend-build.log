@@ -1,0 +1,3 @@
+Actual npm run build: exit 0. No Google Fonts network fetch needed after removing remote links.
+                    | Initial total | 222.08 kB |                59.46 kB
+Application bundle generation complete. [2.687 seconds] - 2026-12-17T05:33:38.296Z

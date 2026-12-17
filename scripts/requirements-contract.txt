@@ -1,0 +1,5 @@
+# Contract checks; no runtime dependency changes in BE/FE.
+openapi-spec-validator==0.7.2
+jsonschema[format-nongpl]==4.26.0
+PyYAML==6.0.5
+referencing==0.36.2

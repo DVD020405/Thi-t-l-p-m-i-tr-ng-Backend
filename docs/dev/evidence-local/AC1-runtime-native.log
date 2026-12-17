@@ -1,0 +1,4 @@
+trer_app|trer_domain
+Backend /actuator/health: {"groups": ["liveness", "readiness"], "status": "UP"}
+Frontend root and both i18n assets: HTTP 200
+PASS: native PostgreSQL 17 + packaged Backend + Angular dev server; Docker Compose not exercised

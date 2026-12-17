@@ -1,0 +1,71 @@
+name: unit-trer-camunda
+
+services:
+  camunda-data-init:
+    image: camunda/camunda:${CAMUNDA_VERSION:-8.9.29}
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - chown -R 1001:1001 /usr/local/camunda/camunda-data && chmod 775 /usr/local/camunda/camunda-data
+    volumes:
+      - camunda_data:/usr/local/camunda/camunda-data
+    restart: "no"
+    networks:
+      - trer-network
+
+  orchestration:
+    image: camunda/camunda:${CAMUNDA_VERSION:-8.9.29}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CAMUNDA_REST_PORT:-8088}:8080"
+      - "127.0.0.1:${CAMUNDA_GRPC_PORT:-26500}:26500"
+      - "127.0.0.1:${CAMUNDA_MONITOR_PORT:-9600}:9600"
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+PrintFlagsFinal"
+    volumes:
+      - camunda_runtime:/usr/local/camunda/data
+      - camunda_data:/usr/local/camunda/camunda-data
+      - ./camunda/configuration/application-h2.yaml:/usr/local/camunda/config/application.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      camunda-data-init:
+        condition: service_completed_successfully
+    networks:
+      - trer-network
+
+  connectors:
+    image: camunda/connectors-bundle:${CAMUNDA_CONNECTORS_VERSION:-8.9.20}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CAMUNDA_CONNECTORS_PORT:-8086}:8080"
+    environment:
+      CAMUNDA_CLIENT_MODE: self-managed
+      CAMUNDA_CLIENT_GRPC_ADDRESS: http://orchestration:26500
+      CAMUNDA_CLIENT_REST_ADDRESS: http://orchestration:8080
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      orchestration:
+        condition: service_healthy
+    networks:
+      - trer-network
+
+volumes:
+  camunda_runtime:
+    name: unit-trer-camunda-runtime
+  camunda_data:
+    name: unit-trer-camunda-data
+
+networks:
+  trer-network:
+    external: true

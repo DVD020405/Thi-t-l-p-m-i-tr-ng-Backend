@@ -1,0 +1,3872 @@
+openapi: 3.1.2
+info:
+  title: BANK-AI-15 | Transaction Reconciliation Exception Resolver | Core Sprint 1 Intake API
+  version: 0.2.0-review-draft
+  summary: API Specification with per-operation JSON request/response examples for Controlled Intake
+  description: 'PROPOSED / NOT BANK-APPROVED. HTTP contract for Core Sprint 1 only. Source A (bank operational export)
+    and Source B (counterparty export). No financial writes, no reconciliation matching in this release. See accompanying
+    Design Review for 56-table traceability, assumptions, blockers and future API inventory.
+
+    V0.2 adds explicit per-operation response examples; all sample values are synthetic and MUST NOT be interpreted as
+    bank-approved source mappings. See Google Docs API Design v0.3 for narrative, error cases and architecture decisions.'
+  contact:
+    name: BANK-AI-15 Tech Lead / BA / QA (TBC)
+servers:
+- url: http://localhost:{mockPort}
+  description: Local Prism mock server; synthetic responses only, not a real backend
+  variables:
+    mockPort:
+      default: '4010'
+      description: Host port configured by MOCK_API_PORT in the API docs Compose file
+- url: https://{host}
+  description: Environment-specific API gateway; host supplied by platform owner
+  variables:
+    host:
+      default: api.example.invalid
+      description: Placeholder; never production endpoint
+tags:
+- name: Access
+  description: Read-only identity and authorized scope
+- name: Source Catalog
+  description: Authorized source/schema discovery
+- name: Controlled Intake
+  description: Manifest-controlled batch registration and asynchronous intake
+- name: Batch Management
+  description: Batch listing, status and completeness
+- name: Source Files
+  description: Manifest files and received file metadata
+- name: Source Records
+  description: Source row lineage and outcomes
+- name: Audit & Events
+  description: Sanitized audit events
+paths:
+  /api/v1/access/me:
+    get:
+      tags:
+      - Access
+      operationId: getCurrentUserAccess
+      summary: Get current user and authorized scopes
+      description: Read-only derived from authenticated identity, never trust client-provided role or tenant headers.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyAccess'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    userId: 00000000-0000-4000-8000-000000000009
+                    displayName: Synthetic Maker
+                    scopes:
+                    - organizationId: 00000000-0000-4000-8000-000000000001
+                      channelId: 00000000-0000-4000-8000-000000000002
+                      roleCode: OPERATIONS_MAKER
+                    identityProvider: DEV_SIMULATOR
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/access/me
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SEC-01
+      - UC-EXT-01
+  /api/v1/intake/sources:
+    get:
+      tags:
+      - Source Catalog
+      operationId: listAuthorizedSources
+      summary: List sources available to caller
+      description: Server filters SOURCE_SYSTEM by current active USER_ROLE_SCOPE and organization/channel. No global
+        source directory disclosed.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - sourceSystemId: 00000000-0000-4000-8000-000000000004
+                      organizationId: 00000000-0000-4000-8000-000000000001
+                      channelId: 00000000-0000-4000-8000-000000000002
+                      sourceCode: SOURCE_A
+                      sourceName: Nguồn A (synthetic)
+                      sourceRoleDefault: BANK_OPERATIONAL
+                      status: ACTIVE
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - SEC-01
+  /api/v1/intake/sources/{sourceId}/schemas:
+    get:
+      tags:
+      - Source Catalog
+      operationId: listApprovedSourceSchemas
+      summary: List approved source schema versions
+      description: Only approved/effective schemas can be chosen for new imports. DRAFT/RETIRED may be available only
+        under privileged policy review API (out of Sprint 1).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceSchemaList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - schemaVersionId: 00000000-0000-4000-8000-000000000005
+                      sourceSystemId: 00000000-0000-4000-8000-000000000004
+                      versionNo: 1
+                      format: CSV
+                      effectiveFrom: '2026-11-23T09:10:00+07:00'
+                      approvalStatus: APPROVED
+                      schemaDefinition:
+                        encoding: UTF-8
+                        delimiter: ','
+                        hasHeader: true
+                        columns:
+                        - name: source_record_key
+                          type: string
+                          required: true
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - DAT-01
+      parameters:
+      - &id001
+        name: sourceId
+        in: path
+        required: true
+        description: sourceId
+        schema:
+          type: string
+          format: uuid
+  /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}:
+    get:
+      tags:
+      - Source Catalog
+      operationId: getSourceSchema
+      summary: Get schema metadata
+      description: Source-specific immutable schema definition; apply tenant scope and allowlisted schema content.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceSchemaVersion'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    schemaVersionId: 00000000-0000-4000-8000-000000000005
+                    sourceSystemId: 00000000-0000-4000-8000-000000000004
+                    versionNo: 1
+                    format: CSV
+                    effectiveFrom: '2026-11-23T09:10:00+07:00'
+                    approvalStatus: APPROVED
+                    schemaDefinition:
+                      encoding: UTF-8
+                      delimiter: ','
+                      hasHeader: true
+                      columns:
+                      - name: source_record_key
+                        type: string
+                        required: true
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/sources/{sourceId}/schemas/{schemaVersionId}
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - DAT-01
+      parameters:
+      - *id001
+      - name: schemaVersionId
+        in: path
+        required: true
+        description: schemaVersionId
+        schema:
+          type: string
+          format: uuid
+  /api/v1/intake/batches:
+    post:
+      tags:
+      - Controlled Intake
+      operationId: createSourceBatch
+      summary: Create a source batch from manifest metadata
+      description: 'Validate approved source/schema binding, caller permissions, period/cutoff and expected files; store
+        SOURCE_BATCH and SOURCE_FILE(EXPECTED) atomically. Status RECEIVED != complete. Safe retry: same Idempotency-Key
+        and same canonical request returns 200 existing resource; same key changed payload 409; sourceBatchReference/revision
+        collisions use stable policy and never overwrite.'
+      responses:
+        '201':
+          description: Created; Location points to batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sourceSystemId: 00000000-0000-4000-8000-000000000004
+                    schemaVersionId: 00000000-0000-4000-8000-000000000005
+                    sourceBatchReference: DEMO-EXPORT-A-20261122
+                    batchRevision: 1
+                    batchStatus: RECEIVED
+                    exportTime: '2026-11-23T09:10:00+07:00'
+                    coverageStart: '2026-11-22T00:00:00+07:00'
+                    coverageEnd: '2026-11-22T23:59:59+07:00'
+                    cutoffAt: '2026-11-23T09:10:00+07:00'
+                    timezone: Asia/Ho_Chi_Minh
+                    counts:
+                      expectedFileCount: 1
+                      receivedFileCount: 0
+                      declaredRowCount: 3
+                      actualRowCount: 0
+                      acceptedRowCount: 0
+                      quarantinedRowCount: 0
+                      rejectedRowCount: 0
+                      unavailableRecordCount: 0
+                    completeness:
+                      outcome: NOT_EVALUATED
+                      controls: []
+                      missingFileSequences:
+                      - 1
+                      limitations:
+                      - Chưa upload file
+                    createdAt: '2026-11-23T09:10:00+07:00'
+        '200':
+          description: 'Idempotent replay: existing batch'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sourceSystemId: 00000000-0000-4000-8000-000000000004
+                    schemaVersionId: 00000000-0000-4000-8000-000000000005
+                    sourceBatchReference: DEMO-EXPORT-A-20261122
+                    batchRevision: 1
+                    batchStatus: RECEIVED
+                    exportTime: '2026-11-23T09:10:00+07:00'
+                    coverageStart: '2026-11-22T00:00:00+07:00'
+                    coverageEnd: '2026-11-22T23:59:59+07:00'
+                    cutoffAt: '2026-11-23T09:10:00+07:00'
+                    timezone: Asia/Ho_Chi_Minh
+                    counts:
+                      expectedFileCount: 1
+                      receivedFileCount: 0
+                      declaredRowCount: 3
+                      actualRowCount: 0
+                      acceptedRowCount: 0
+                      quarantinedRowCount: 0
+                      rejectedRowCount: 0
+                      unavailableRecordCount: 0
+                    completeness:
+                      outcome: NOT_EVALUATED
+                      controls: []
+                      missingFileSequences:
+                      - 1
+                      limitations:
+                      - Chưa upload file
+                    createdAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - SRC-03
+      - SRC-07
+      - ARC-01
+      - DAT-01
+      - UC-MK-01
+      parameters:
+      - &id004
+        name: Idempotency-Key
+        in: header
+        required: true
+        description: 1..150 chars; unique by source for batch create. Same key + same canonical payload = same result;
+          changed payload = 409. No permanent exactly-once guarantee for external systems.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBatchRequest'
+            examples:
+              syntheticRequest:
+                summary: Ví dụ JSON request synthetic
+                value:
+                  sourceSystemId: 00000000-0000-4000-8000-000000000004
+                  schemaVersionId: 00000000-0000-4000-8000-000000000005
+                  sourceBatchReference: DEMO-EXPORT-A-20261122
+                  batchRevision: 1
+                  exportTime: '2026-11-23T09:10:00+07:00'
+                  coverageStart: '2026-11-22T00:00:00+07:00'
+                  coverageEnd: '2026-11-22T23:59:59+07:00'
+                  cutoffAt: '2026-11-23T09:10:00+07:00'
+                  timezone: Asia/Ho_Chi_Minh
+                  expectedFiles:
+                  - fileName: source-a-001.csv
+                    sequence: 1
+                    expectedRowCount: 3
+                    expectedSha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  controlTotals:
+                    declaredRowCount: 3
+                    declaredDebitTotal: '1250000'
+                    currency: VND
+                  sourceAttestationRef: SYNTHETIC-ONLY
+    get:
+      tags:
+      - Batch Management
+      operationId: listSourceBatches
+      summary: List accessible source batches
+      description: Cursor pagination sorted by received_at DESC, batch_id DESC; cursor is not transactional snapshot.
+        Never enumerate other tenants.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - batchId: 00000000-0000-4000-8000-000000000006
+                      sourceSystemId: 00000000-0000-4000-8000-000000000004
+                      schemaVersionId: 00000000-0000-4000-8000-000000000005
+                      sourceBatchReference: DEMO-EXPORT-A-20261122
+                      batchRevision: 1
+                      batchStatus: COMPLETE
+                      exportTime: '2026-11-23T09:10:00+07:00'
+                      coverageStart: '2026-11-22T00:00:00+07:00'
+                      coverageEnd: '2026-11-22T23:59:59+07:00'
+                      cutoffAt: '2026-11-23T09:10:00+07:00'
+                      timezone: Asia/Ho_Chi_Minh
+                      counts:
+                        expectedFileCount: 1
+                        receivedFileCount: 1
+                        declaredRowCount: 3
+                        actualRowCount: 3
+                        acceptedRowCount: 3
+                        quarantinedRowCount: 0
+                        rejectedRowCount: 0
+                        unavailableRecordCount: 0
+                      completeness:
+                        outcome: COMPLETE
+                        controls:
+                        - name: ROW_COUNT
+                          outcome: PASS
+                          expected: '3'
+                          actual: '3'
+                        - name: CREDIT_TOTAL_VND
+                          outcome: UNAVAILABLE
+                          reason: Nguồn không cung cấp tổng credit
+                        missingFileSequences: []
+                        limitations:
+                        - CREDIT_TOTAL_VND unavailable; policy chấp thuận hoàn tất cần xác nhận
+                      createdAt: '2026-11-23T09:10:00+07:00'
+                    pageSize: 25
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - ARC-01
+      - UC-MK-01
+      parameters:
+      - name: sourceSystemId
+        in: query
+        schema: &id005
+          type: string
+          format: uuid
+      - name: batchStatus
+        in: query
+        schema:
+          type: string
+          enum:
+          - RECEIVED
+          - VALIDATING
+          - PARTIAL
+          - REJECTED
+          - COMPLETE
+      - name: coverageFrom
+        in: query
+        schema: &id002
+          type: string
+          format: date-time
+      - name: coverageTo
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        description: 1..100; default 25
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: pageToken
+        in: query
+        description: Opaque cursor issued by prior page; not offset or proof of a full snapshot
+        schema:
+          type: string
+          maxLength: 1024
+  /api/v1/intake/batches/{batchId}:
+    get:
+      tags:
+      - Batch Management
+      operationId: getSourceBatch
+      summary: Get batch status and completeness
+      description: 'Distinct: batchStatus (intake workflow), counts (server accounting), completeness (source controls).
+        No reconciliation status in this endpoint.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sourceSystemId: 00000000-0000-4000-8000-000000000004
+                    schemaVersionId: 00000000-0000-4000-8000-000000000005
+                    sourceBatchReference: DEMO-EXPORT-A-20261122
+                    batchRevision: 1
+                    batchStatus: COMPLETE
+                    exportTime: '2026-11-23T09:10:00+07:00'
+                    coverageStart: '2026-11-22T00:00:00+07:00'
+                    coverageEnd: '2026-11-22T23:59:59+07:00'
+                    cutoffAt: '2026-11-23T09:10:00+07:00'
+                    timezone: Asia/Ho_Chi_Minh
+                    counts:
+                      expectedFileCount: 1
+                      receivedFileCount: 1
+                      declaredRowCount: 3
+                      actualRowCount: 3
+                      acceptedRowCount: 3
+                      quarantinedRowCount: 0
+                      rejectedRowCount: 0
+                      unavailableRecordCount: 0
+                    completeness:
+                      outcome: COMPLETE
+                      controls:
+                      - name: ROW_COUNT
+                        outcome: PASS
+                        expected: '3'
+                        actual: '3'
+                      - name: CREDIT_TOTAL_VND
+                        outcome: UNAVAILABLE
+                        reason: Nguồn không cung cấp tổng credit
+                      missingFileSequences: []
+                      limitations:
+                      - CREDIT_TOTAL_VND unavailable; policy chấp thuận hoàn tất cần xác nhận
+                    createdAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - SRC-02
+      - SRC-07
+      - DAT-01
+      parameters:
+      - &id003
+        name: batchId
+        in: path
+        required: true
+        description: batchId
+        schema:
+          type: string
+          format: uuid
+  /api/v1/intake/batches/{batchId}/files:
+    post:
+      tags:
+      - Source Files
+      operationId: uploadBatchFile
+      summary: Upload one declared CSV file
+      description: Multipart upload streaming; verify file sequence/name are listed in source manifest, max 100 MiB,
+        encoding, content safety and expected hash when provided. Protect storage from path traversal, zip bombs and
+        active content. Same file sequence + same bytes returns 200; different bytes collision 409. Missing files may
+        be submitted and will cause PARTIAL later. Internal object URI never returned.
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceFile'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    fileId: 00000000-0000-4000-8000-000000000007
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sequence: 1
+                    fileName: source-a-001.csv
+                    fileStatus: RECEIVED
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    fileSizeBytes: 2048
+                    declaredRowCount: 3
+                    actualRowCount: 0
+                    receivedAt: '2026-11-23T09:10:00+07:00'
+        '200':
+          description: Idempotent file replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceFile'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    fileId: 00000000-0000-4000-8000-000000000007
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sequence: 1
+                    fileName: source-a-001.csv
+                    fileStatus: RECEIVED
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    fileSizeBytes: 2048
+                    declaredRowCount: 3
+                    actualRowCount: 0
+                    receivedAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '413':
+          description: File too large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-413
+                    title: Lỗi API mẫu 413
+                    status: 413
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_413
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - SRC-08
+      - ARC-01
+      - UC-MK-01
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                sequence:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                fileName:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                file:
+                  type: string
+                  format: binary
+              required:
+              - sequence
+              - fileName
+              - file
+              additionalProperties: false
+            examples:
+              syntheticMultipart:
+                summary: Synthetic illustration of multipart parts (file is binary on the wire)
+                value:
+                  sequence: 1
+                  fileName: demo-source-a.csv
+                  file: "synthetic CSV bytes"
+    get:
+      tags:
+      - Source Files
+      operationId: listBatchFiles
+      summary: List manifest files and received file outcomes
+      description: Includes EXPECTED placeholders for unreceived manifest files; file hash is integrity evidence, not
+        completeness attestation.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceFileList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - fileId: 00000000-0000-4000-8000-000000000007
+                      batchId: 00000000-0000-4000-8000-000000000006
+                      sequence: 1
+                      fileName: source-a-001.csv
+                      fileStatus: VALIDATED
+                      sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                      fileSizeBytes: 2048
+                      declaredRowCount: 3
+                      actualRowCount: 3
+                      receivedAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-01
+      - SRC-07
+      parameters:
+      - *id003
+  /api/v1/intake/batches/{batchId}/files/{fileId}:
+    get:
+      tags:
+      - Source Files
+      operationId: getBatchFile
+      summary: Get one file metadata and validation state
+      description: Only authorized metadata projection; never return object storage URI or unscanned raw blob.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceFile'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    fileId: 00000000-0000-4000-8000-000000000007
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sequence: 1
+                    fileName: source-a-001.csv
+                    fileStatus: VALIDATED
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    fileSizeBytes: 2048
+                    declaredRowCount: 3
+                    actualRowCount: 3
+                    receivedAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/files/{fileId}
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-03
+      - DAT-01
+      parameters:
+      - *id003
+      - name: fileId
+        in: path
+        required: true
+        description: fileId
+        schema:
+          type: string
+          format: uuid
+  /api/v1/intake/batches/{batchId}/submit:
+    post:
+      tags:
+      - Controlled Intake
+      operationId: submitBatchForValidation
+      summary: Submit batch for durable asynchronous validation
+      description: 'Atomic commit of a durable import request + domain state update, before returning 202. Missing manifest
+        files are not hidden: validation may result in PARTIAL. Retry with same key is safe. Re-submit PARTIAL requires
+        an explicit approved recovery rule and currently is TBC. COMPLETE cannot be overwritten; corrected exports must
+        create new revision (future scope).'
+      responses:
+        '202':
+          description: Durably queued, not completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportSubmission'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    batchStatus: VALIDATING
+                    statusUrl: /api/v1/intake/batches/00000000-0000-4000-8000-000000000006
+                    acceptedAt: '2026-11-23T09:10:00+07:00'
+        '200':
+          description: Already submitted/completed; idempotent no-op
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    batchId: 00000000-0000-4000-8000-000000000006
+                    sourceSystemId: 00000000-0000-4000-8000-000000000004
+                    schemaVersionId: 00000000-0000-4000-8000-000000000005
+                    sourceBatchReference: DEMO-EXPORT-A-20261122
+                    batchRevision: 1
+                    batchStatus: COMPLETE
+                    exportTime: '2026-11-23T09:10:00+07:00'
+                    coverageStart: '2026-11-22T00:00:00+07:00'
+                    coverageEnd: '2026-11-22T23:59:59+07:00'
+                    cutoffAt: '2026-11-23T09:10:00+07:00'
+                    timezone: Asia/Ho_Chi_Minh
+                    counts:
+                      expectedFileCount: 1
+                      receivedFileCount: 1
+                      declaredRowCount: 3
+                      actualRowCount: 3
+                      acceptedRowCount: 3
+                      quarantinedRowCount: 0
+                      rejectedRowCount: 0
+                      unavailableRecordCount: 0
+                    completeness:
+                      outcome: COMPLETE
+                      controls:
+                      - name: ROW_COUNT
+                        outcome: PASS
+                        expected: '3'
+                        actual: '3'
+                      - name: CREDIT_TOTAL_VND
+                        outcome: UNAVAILABLE
+                        reason: Nguồn không cung cấp tổng credit
+                      missingFileSequences: []
+                      limitations:
+                      - CREDIT_TOTAL_VND unavailable; policy chấp thuận hoàn tất cần xác nhận
+                    createdAt: '2026-11-23T09:10:00+07:00'
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/submit
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-02
+      - SRC-07
+      - ARC-01
+      - UC-MK-01
+      parameters:
+      - *id003
+      - *id004
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                requestReason:
+                  type: string
+                  maxLength: 255
+              required: []
+              additionalProperties: false
+            examples:
+              syntheticSubmit:
+                summary: Synthetic submission reason
+                value:
+                  requestReason: DEV manifest validation example
+  /api/v1/intake/batches/{batchId}/records:
+    get:
+      tags:
+      - Source Records
+      operationId: listBatchRecords
+      summary: List raw row outcomes
+      description: Page of raw records anchored by SOURCE_FILE+row_number, not normalized matches. List is redacted by
+        policy. No raw_payload in list response.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceRecordList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - recordId: 00000000-0000-4000-8000-000000000008
+                      fileId: 00000000-0000-4000-8000-000000000007
+                      rowNumber: 2
+                      rowStatus: ACCEPTED
+                      sourceRecordKey: '0000781'
+                      sourceTransactionId: TX-0000781
+                      rawRowHash: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+                    pageSize: 25
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-02
+      - SRC-03
+      - DAT-02
+      parameters:
+      - *id003
+      - name: fileId
+        in: query
+        schema: *id005
+      - name: rowStatus
+        in: query
+        schema:
+          type: string
+          enum:
+          - ACCEPTED
+          - QUARANTINED
+          - REJECTED
+          - SUPERSEDED
+      - name: pageSize
+        in: query
+        description: 1..100; default 25
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: pageToken
+        in: query
+        description: Opaque cursor issued by prior page; not offset or proof of a full snapshot
+        schema:
+          type: string
+          maxLength: 1024
+  /api/v1/intake/batches/{batchId}/records/{recordId}:
+    get:
+      tags:
+      - Source Records
+      operationId: getBatchRecordDetail
+      summary: Get authorized and audited raw row detail
+      description: Authorized field-level masking on source raw row; tenant/channel/account-scope enforcement and audit.
+        Do not disclose other tenants or unmasked account details by default.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceRecordDetail'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    record:
+                      recordId: 00000000-0000-4000-8000-000000000008
+                      fileId: 00000000-0000-4000-8000-000000000007
+                      rowNumber: 2
+                      rowStatus: ACCEPTED
+                      sourceRecordKey: '0000781'
+                      sourceTransactionId: TX-0000781
+                      rawRowHash: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+                    rawPayload:
+                      source_record_key: 0000781
+                      amount: '500000'
+                      currency: VND
+                      masked_account: '****1234'
+                    sourceRowAnchor: source-a-001.csv:2
+                    fileName: source-a-001.csv
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/records/{recordId}
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SRC-03
+      - SEC-01
+      - SEC-03
+      - DAT-02
+      parameters:
+      - *id003
+      - name: recordId
+        in: path
+        required: true
+        description: recordId
+        schema:
+          type: string
+          format: uuid
+  /api/v1/intake/batches/{batchId}/events:
+    get:
+      tags:
+      - Audit & Events
+      operationId: listBatchEvents
+      summary: List sanitized batch audit events
+      description: Append-only/tamper-evident AUDIT_LOG projection, not arbitrary log search; authorization and pagination
+        required.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchEventList'
+              examples:
+                syntheticSuccess:
+                  summary: Ví dụ JSON synthetic
+                  value:
+                    items:
+                    - eventId: 00000000-0000-4000-8000-000000000010
+                      occurredAt: '2026-11-23T09:10:00+07:00'
+                      action: BATCH_CREATED
+                      actorType: OPERATIONS_MAKER
+                      newStatus: RECEIVED
+                      reason: Synthetic manifest accepted
+        '400':
+          description: Malformed request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-400
+                    title: Lỗi API mẫu 400
+                    status: 400
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_400
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-401
+                    title: Lỗi API mẫu 401
+                    status: 401
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_401
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '403':
+          description: Insufficient permission
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-403
+                    title: Lỗi API mẫu 403
+                    status: 403
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_403
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '404':
+          description: Not found or outside authorized scope
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-404
+                    title: Lỗi API mẫu 404
+                    status: 404
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_404
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '409':
+          description: Conflicting resource or idempotency key reuse
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-409
+                    title: Lỗi API mẫu 409
+                    status: 409
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_409
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '422':
+          description: Valid shape but invalid business semantics
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-422
+                    title: Lỗi API mẫu 422
+                    status: 422
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_422
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-429
+                    title: Lỗi API mẫu 429
+                    status: 429
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_429
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '500':
+          description: Unexpected failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-500
+                    title: Lỗi API mẫu 500
+                    status: 500
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_500
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiProblem'
+              examples:
+                syntheticError:
+                  summary: Ví dụ lỗi synthetic
+                  value:
+                    type: https://api.example.invalid/problems/example-503
+                    title: Lỗi API mẫu 503
+                    status: 503
+                    detail: Thông tin giả lập, không chứa dữ liệu nhạy cảm.
+                    code: EXAMPLE_503
+                    traceId: trace-demo-001
+                    fieldErrors:
+                    - field: expectedFiles[1].sequence
+                      reason: DUPLICATE_SEQUENCE
+                    instance: /api/v1/intake/batches/{batchId}/events
+      security:
+      - BearerAuth: []
+      x-implementation-scope: CORE-SPRINT-1
+      x-review-state: PROPOSED_NOT_APPROVED
+      x-rfp-references:
+      - SEC-03
+      - ARC-01
+      - DAT-06
+      parameters:
+      - *id003
+      - name: pageSize
+        in: query
+        description: 1..100; default 25
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: pageToken
+        in: query
+        description: Opaque cursor issued by prior page; not offset or proof of a full snapshot
+        schema:
+          type: string
+          maxLength: 1024
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Validated SSO access token with server-side role/scope checks; local identity simulation restricted
+        to DEV.
+  schemas:
+    ApiProblem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: Stable machine-readable domain error code
+        traceId:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              reason:
+                type: string
+            required:
+            - field
+            - reason
+            additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+      additionalProperties: false
+      description: RFC 9457 problem details, sanitized; never include secret/raw financial data.
+    AuthorizedScope:
+      type: object
+      properties:
+        organizationId: *id005
+        channelId: *id005
+        accountScopeId: *id005
+        roleCode:
+          type: string
+      required:
+      - organizationId
+      - roleCode
+      additionalProperties: false
+    MyAccess:
+      type: object
+      properties:
+        userId: *id005
+        displayName:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorizedScope'
+        identityProvider:
+          type: string
+      required:
+      - userId
+      - scopes
+      additionalProperties: false
+    SourceSystem:
+      type: object
+      properties:
+        sourceSystemId: *id005
+        organizationId: *id005
+        channelId: *id005
+        sourceCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+        sourceName:
+          type: string
+        sourceRoleDefault:
+          type: string
+          enum:
+          - BANK_OPERATIONAL
+          - COUNTERPARTY
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+      required:
+      - sourceSystemId
+      - organizationId
+      - channelId
+      - sourceCode
+      - sourceRoleDefault
+      - status
+      additionalProperties: false
+    SourceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSystem'
+      required:
+      - items
+      additionalProperties: false
+    SourceSchemaVersion:
+      type: object
+      properties:
+        schemaVersionId: *id005
+        sourceSystemId: *id005
+        versionNo:
+          type: integer
+          minimum: 1
+        format:
+          type: string
+          enum:
+          - CSV
+        effectiveFrom: *id002
+        effectiveTo: *id002
+        approvalStatus:
+          type: string
+          enum:
+          - DRAFT
+          - APPROVED
+          - RETIRED
+        schemaDefinition:
+          type: object
+          additionalProperties: true
+          description: Controlled allow-listed schema metadata, not an arbitrary parser program.
+      required:
+      - schemaVersionId
+      - sourceSystemId
+      - versionNo
+      - format
+      - approvalStatus
+      additionalProperties: false
+    SourceSchemaList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceSchemaVersion'
+      required:
+      - items
+      additionalProperties: false
+    ExpectedFile:
+      type: object
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 10
+        expectedRowCount:
+          type: integer
+          minimum: 0
+        expectedSha256:
+          type: string
+          pattern: ^[a-fA-F0-9]{64}$
+          description: Source-declared file hash when available
+      required:
+      - fileName
+      - sequence
+      additionalProperties: false
+    ControlTotals:
+      type: object
+      properties:
+        declaredRowCount:
+          type: integer
+          minimum: 0
+        declaredDebitTotal: &id006
+          type: string
+          pattern: ^-?[0-9]+(?:\.[0-9]{1,4})?$
+          description: Exact decimal string; MUST NOT use IEEE754 binary float
+        declaredCreditTotal: *id006
+        currency:
+          type: string
+          enum:
+          - VND
+      required:
+      - currency
+      additionalProperties: false
+      description: Missing total stays absent/null (unavailable), never silently zero.
+    CreateBatchRequest:
+      type: object
+      properties:
+        sourceSystemId: *id005
+        schemaVersionId: *id005
+        sourceBatchReference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        batchRevision:
+          type: integer
+          minimum: 1
+          default: 1
+        exportTime: *id002
+        coverageStart: *id002
+        coverageEnd: *id002
+        cutoffAt: *id002
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        expectedFiles:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ExpectedFile'
+        controlTotals:
+          $ref: '#/components/schemas/ControlTotals'
+        sourceAttestationRef:
+          type: string
+          maxLength: 255
+        attestedAt: *id002
+      required:
+      - sourceSystemId
+      - schemaVersionId
+      - sourceBatchReference
+      - batchRevision
+      - exportTime
+      - coverageStart
+      - coverageEnd
+      - cutoffAt
+      - timezone
+      - expectedFiles
+      additionalProperties: false
+      description: Contract-first proposed manifest envelope. Server derives expected file count from expectedFiles.
+        Superseding corrections are OUT OF SPRINT-1.
+    BatchCounts:
+      type: object
+      properties:
+        expectedFileCount:
+          type: integer
+          minimum: 0
+        receivedFileCount:
+          type: integer
+          minimum: 0
+        declaredRowCount:
+          type: integer
+          minimum: 0
+        actualRowCount:
+          type: integer
+          minimum: 0
+        acceptedRowCount:
+          type: integer
+          minimum: 0
+        quarantinedRowCount:
+          type: integer
+          minimum: 0
+        rejectedRowCount:
+          type: integer
+          minimum: 0
+        unavailableRecordCount:
+          type: integer
+          minimum: 0
+      required:
+      - expectedFileCount
+      - receivedFileCount
+      - actualRowCount
+      - acceptedRowCount
+      - quarantinedRowCount
+      - rejectedRowCount
+      - unavailableRecordCount
+      additionalProperties: false
+      description: All counts reflect server-computed accounting. A missing expected total is not zero.
+    ControlCheck:
+      type: object
+      properties:
+        name:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - PASS
+          - FAIL
+          - UNAVAILABLE
+          - NOT_EVALUATED
+        expected: *id006
+        actual: *id006
+        reason:
+          type: string
+      required:
+      - name
+      - outcome
+      additionalProperties: false
+    BatchCompleteness:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - NOT_EVALUATED
+          - COMPLETE
+          - PARTIAL
+          - MISMATCH
+        controls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlCheck'
+        missingFileSequences:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        limitations:
+          type: array
+          items:
+            type: string
+      required:
+      - outcome
+      - controls
+      - missingFileSequences
+      - limitations
+      additionalProperties: false
+      description: Computed control outcome distinct from stored batchStatus. Label depends on approved source-specific
+        policy.
+    Batch:
+      type: object
+      properties:
+        batchId: *id005
+        sourceSystemId: *id005
+        schemaVersionId: *id005
+        sourceBatchReference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        batchRevision:
+          type: integer
+          minimum: 1
+        batchStatus:
+          type: string
+          enum:
+          - RECEIVED
+          - VALIDATING
+          - PARTIAL
+          - REJECTED
+          - COMPLETE
+        exportTime: *id002
+        coverageStart: *id002
+        coverageEnd: *id002
+        cutoffAt: *id002
+        timezone:
+          type: string
+        counts:
+          $ref: '#/components/schemas/BatchCounts'
+        completeness:
+          $ref: '#/components/schemas/BatchCompleteness'
+        createdAt: *id002
+        lastUpdatedAt: *id002
+        limitations:
+          type: array
+          items:
+            type: string
+      required:
+      - batchId
+      - sourceSystemId
+      - schemaVersionId
+      - sourceBatchReference
+      - batchRevision
+      - batchStatus
+      - counts
+      - completeness
+      - createdAt
+      additionalProperties: false
+      description: SOURCE_BATCH projection. Only server computes status/counts; raw storage URI never exposed.
+    BatchList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Batch'
+        nextPageToken:
+          type: string
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - pageSize
+      additionalProperties: false
+    SourceFile:
+      type: object
+      properties:
+        fileId: *id005
+        batchId: *id005
+        sequence:
+          type: integer
+        fileName:
+          type: string
+        fileStatus:
+          type: string
+          enum:
+          - EXPECTED
+          - RECEIVED
+          - VALIDATED
+          - QUARANTINED
+          - REJECTED
+        sha256:
+          type: string
+          pattern: ^[a-fA-F0-9]{64}$
+        fileSizeBytes:
+          type: integer
+          minimum: 0
+        declaredRowCount:
+          type: integer
+          minimum: 0
+        actualRowCount:
+          type: integer
+          minimum: 0
+        receivedAt: *id002
+        validationReason:
+          type: string
+      required:
+      - fileId
+      - batchId
+      - sequence
+      - fileName
+      - fileStatus
+      additionalProperties: false
+      description: Safe SOURCE_FILE projection, excludes storage_uri and internal object path.
+    SourceFileList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceFile'
+      required:
+      - items
+      additionalProperties: false
+    ImportSubmission:
+      type: object
+      properties:
+        batchId: *id005
+        batchStatus:
+          type: string
+          enum:
+          - RECEIVED
+          - VALIDATING
+          - PARTIAL
+          - REJECTED
+          - COMPLETE
+        statusUrl:
+          type: string
+        acceptedAt: *id002
+      required:
+      - batchId
+      - batchStatus
+      - statusUrl
+      additionalProperties: false
+      description: 202 means durable acceptance, not validation/completeness success.
+    SourceRecordSummary:
+      type: object
+      properties:
+        recordId: *id005
+        fileId: *id005
+        rowNumber:
+          type: integer
+          minimum: 1
+        rowStatus:
+          type: string
+          enum:
+          - ACCEPTED
+          - QUARANTINED
+          - REJECTED
+          - SUPERSEDED
+        validationReason:
+          type: string
+        sourceRecordKey:
+          type: string
+        sourceTransactionId:
+          type: string
+        rawRowHash:
+          type: string
+      required:
+      - recordId
+      - fileId
+      - rowNumber
+      - rowStatus
+      additionalProperties: false
+      description: Source identifiers remain strings with leading zeros; no raw_payload here.
+    SourceRecordDetail:
+      type: object
+      properties:
+        record:
+          $ref: '#/components/schemas/SourceRecordSummary'
+        rawPayload:
+          type: object
+          additionalProperties: true
+          description: Authorized masked projection of SOURCE_RECORD.raw_payload
+        sourceRowAnchor:
+          type: string
+        fileName:
+          type: string
+      required:
+      - record
+      - rawPayload
+      - sourceRowAnchor
+      additionalProperties: false
+      description: Field-level masking/redaction applied per organization, channel, account scope; read is auditable.
+    SourceRecordList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceRecordSummary'
+        nextPageToken:
+          type: string
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - pageSize
+      additionalProperties: false
+    BatchEvent:
+      type: object
+      properties:
+        eventId: *id005
+        occurredAt: *id002
+        action:
+          type: string
+        actorType:
+          type: string
+        oldStatus:
+          type: string
+        newStatus:
+          type: string
+        reason:
+          type: string
+      required:
+      - eventId
+      - occurredAt
+      - action
+      additionalProperties: false
+    BatchEventList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchEvent'
+        nextPageToken:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+  examples:
+    CreateBatch:
+      summary: Synthetic source A example
+      value:
+        sourceSystemId: 11111111-1111-4111-8111-111111111111
+        schemaVersionId: 22222222-2222-4222-8222-222222222222
+        sourceBatchReference: SYNTH-A-2026-11-23
+        batchRevision: 1
+        exportTime: '2026-11-23T03:00:00+07:00'
+        coverageStart: '2026-11-22T00:00:00+07:00'
+        coverageEnd: '2026-11-22T23:59:59+07:00'
+        cutoffAt: '2026-11-23T00:00:00+07:00'
+        timezone: Asia/Ho_Chi_Minh
+        expectedFiles:
+        - fileName: source-a-001.csv
+          sequence: 1
+          expectedRowCount: 3
+        controlTotals:
+          declaredRowCount: 3
+          currency: VND
+          declaredDebitTotal: '300000.00'
+          declaredCreditTotal: '0.00'
+        sourceAttestationRef: SYNTHETIC-ONLY
+    ProblemValidation:
+      summary: Manifest validation failure
+      value:
+        type: https://api.example.invalid/problems/manifest-validation
+        title: Manifest validation failed
+        status: 422
+        detail: Expected file list contains duplicate sequence numbers.
+        instance: /api/v1/intake/batches
+        code: MANIFEST_INVALID
+        traceId: synthetic-trace-001
+        fieldErrors:
+        - field: expectedFiles[1].sequence
+          reason: duplicate sequence
+x-design-review:
+  contractState: REVIEW_DRAFT_V0_2_NOT_BANK_APPROVED
+  baselineSources:
+  - UNIT RFP §§2,3,6,7; Annex B/C/H
+  - SRS v0.1 UC-MK-01; §3.2.1, DAT-01/02
+  - Physical Data Model Proposal 56 tables; primarily 01–11 and 56
+  scope: Sprint 1 only, later domains inventory in accompanying document
+  importantPendingDecisions:
+  - 'Durable import job storage/queue design: no IMPORT_JOB table in proposed 56-table PDM'
+  - Source-specific schema/controls and attestation approval
+  - Identity provider and field-level security policy
+  - Batch PARTIAL re-upload/re-submit transition policy
+  - Physical NUMERIC(19,4) versus SRS integer VND representation
+  - Definition of completeness with missing optional totals
+  documentLink: https://docs.google.com/document/d/1YodfFyZ1Pk1fV_Wrdt_QPIhdgsrAvpu--cQiD5d4zuM/edit?tab=t.0

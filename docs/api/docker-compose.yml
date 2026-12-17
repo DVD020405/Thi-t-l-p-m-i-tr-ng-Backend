@@ -1,0 +1,38 @@
+name: bank-ai-15-api-docs
+
+services:
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5
+    restart: unless-stopped
+    environment:
+      SWAGGER_JSON: /openapi.yaml
+      DISPLAY_REQUEST_DURATION: "true"
+    ports:
+      - "127.0.0.1:${API_DOCS_PORT:-8081}:8080"
+    volumes:
+      - ./openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mock-api:
+    image: stoplight/prism:5
+    restart: unless-stopped
+    command: ["mock", "--host", "0.0.0.0", "--port", "4010", "/spec/openapi.yaml", "--cors"]
+    ports:
+      - "127.0.0.1:${MOCK_API_PORT:-4010}:4010"
+    volumes:
+      - ./openapi.yaml:/spec/openapi.yaml:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:4010/api/v1/intake/sources', response => process.exit([200, 401].includes(response.statusCode) ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s

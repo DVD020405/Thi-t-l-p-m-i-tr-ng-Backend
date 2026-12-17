@@ -1,0 +1,20 @@
+# Local synthetic DEV only. No bank environment or business endpoints.
+server:
+  address: 127.0.0.1
+  port: ${BACKEND_PORT:8080}
+spring:
+  security:
+    user:
+      name: dev-local
+      password: ${DEV_HTTP_PASSWORD}
+camunda:
+  client:
+    enabled: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

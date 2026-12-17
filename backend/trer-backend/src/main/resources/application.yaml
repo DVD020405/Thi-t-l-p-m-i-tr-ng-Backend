@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: trer-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/trer_domain}
+    username: ${DB_USERNAME:trer_app}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    connect-retries: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: ${CAMUNDA_GRPC_ADDRESS:http://127.0.0.1:26500}
+    rest-address: ${CAMUNDA_REST_ADDRESS:http://127.0.0.1:8088}
+    auth:
+      method: ${CAMUNDA_CLIENT_AUTH_METHOD:basic}
+      username: ${CAMUNDA_CLIENT_AUTH_USERNAME:}
+      password: ${CAMUNDA_CLIENT_AUTH_PASSWORD:}

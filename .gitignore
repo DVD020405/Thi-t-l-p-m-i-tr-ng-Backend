@@ -1,0 +1,22 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+
+# Build
+**/target/
+**/build/
+**/dist/
+**/node_modules/
+**/.angular/
+**/coverage/
+
+# Local verification/evidence (may contain environment-specific output)
+/evidence/
+/.venv/
+**/__pycache__/
+*.pyc

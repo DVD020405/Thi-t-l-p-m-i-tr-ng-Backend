@@ -1,0 +1,12 @@
+Actual test: PostgreSQL 17.12 native ephemeral instance; same init role script and PostgresMigrationSmokeTest as CI. Docker Compose unavailable in this sandbox.
+[INFO] You have 0 Checkstyle violations.
+2026-12-17T05:33:52.638Z  INFO 73 --- [trer-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:52673/trer_migration_smoke (PostgreSQL 17.12)
+2026-12-17T05:33:52.690Z  INFO 73 --- [trer-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 1 migration (execution time 00:00.015s)
+2026-12-17T05:33:52.767Z  INFO 73 --- [trer-backend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "public", now at version v999999 (execution time 00:00.007s)
+2026-12-17T05:34:16.369Z  INFO 73 --- [trer-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 1 migration (execution time 00:00.005s)
+2026-12-17T05:34:16.386Z  INFO 73 --- [trer-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 1 migration (execution time 00:00.003s)
+2026-12-17T05:34:16.391Z  INFO 73 --- [trer-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.69 s -- in trer_backend.PostgresMigrationSmokeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-17T05:34:16Z

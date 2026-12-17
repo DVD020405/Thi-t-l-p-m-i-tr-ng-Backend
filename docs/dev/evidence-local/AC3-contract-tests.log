@@ -1,0 +1,20 @@
+test_broken_schema_ref (test_contract.ContractTests.test_broken_schema_ref) ... ok
+test_invalid_example (test_contract.ContractTests.test_invalid_example) ... ok
+test_missing_request_example (test_contract.ContractTests.test_missing_request_example) ... ok
+test_original_contract (test_contract.ContractTests.test_original_contract) ... ok
+test_problem_status_matches_http (test_contract.ContractTests.test_problem_status_matches_http) ... ok
+test_remote_ref_rejected (test_contract.ContractTests.test_remote_ref_rejected) ... ok
+test_duplicate_env_keys_fail (test_dev.DevConfigTests.test_duplicate_env_keys_fail) ... ok
+test_init_random_credentials_and_no_overwrite (test_dev.DevConfigTests.test_init_random_credentials_and_no_overwrite) ... ok
+test_only_local_database_and_profile (test_dev.DevConfigTests.test_only_local_database_and_profile) ... ok
+test_placeholder_credentials_fail (test_dev.DevConfigTests.test_placeholder_credentials_fail) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.507s
+
+OK
+Created local .env with random credentials; no values printed.
+Created local .env with random credentials; no values printed.
+Existing local .env preserved. Never overwrite an initialized database password.
+Created local .env with random credentials; no values printed.
+Created local .env with random credentials; no values printed.

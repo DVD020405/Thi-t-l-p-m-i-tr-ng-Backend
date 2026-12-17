@@ -1,0 +1,4 @@
+Actual npm run test:ci: exit 0.
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Duration  1.75s (environment 63%, setup 22%, import 7%, tests 4%, transform 4%)
